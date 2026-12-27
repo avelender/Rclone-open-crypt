@@ -60,7 +60,7 @@ def make_plain() -> None:
     nested.mkdir(parents=True)
     (nested / "c.txt").write_text("nested file\n", encoding="utf-8")
 
-    (PLAIN / "empty_dir").mkdir()
+
 
 
 def obscure(rclone: Path, value: str) -> str:

@@ -93,7 +93,7 @@ func TestListDir(t *testing.T) {
 	for _, e := range entries {
 		byName[e.Name] = e
 	}
-	for _, name := range []string{"empty.txt", "one.txt", "small.txt", "big_1m.bin", "unicode", "nested", "empty_dir"} {
+	for _, name := range []string{"empty.txt", "one.txt", "small.txt", "big_1m.bin", "unicode", "nested"} {
 		if _, ok := byName[name]; !ok {
 			t.Errorf("missing root entry %q", name)
 		}
@@ -120,12 +120,39 @@ func TestListDir(t *testing.T) {
 		t.Errorf("unexpected unicode entries: %v", names)
 	}
 
-	emptyEntries, err := root.ListDir("empty_dir")
+}
+
+func TestEmptyDirectory(t *testing.T) {
+	c := loadCipher(t, "standard_base32")
+	rootDir := t.TempDir()
+	encName := c.EncryptDirName("empty_dir")
+	if err := os.MkdirAll(filepath.Join(rootDir, encName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	root, err := OpenRoot(rootDir, c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(emptyEntries) != 0 {
-		t.Errorf("empty_dir should be empty, got %d entries", len(emptyEntries))
+	entries, err := root.ListDir("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || !entries[0].IsDir || entries[0].Name != "empty_dir" {
+		t.Fatalf("unexpected entries: %+v", entries)
+	}
+
+	dest := t.TempDir()
+	result, err := Extract(context.Background(), root, []ExtractItem{{RelPath: "empty_dir", IsDir: true}}, dest, ExtractOptions{})
+	if err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+	if len(result.Errors) != 0 {
+		t.Fatalf("extract errors: %v", result.Errors)
+	}
+	info, err := os.Stat(filepath.Join(dest, "empty_dir"))
+	if err != nil || !info.IsDir() {
+		t.Fatalf("empty_dir was not created: %v", err)
 	}
 }
 
@@ -306,6 +333,9 @@ func TestExtractAll(t *testing.T) {
 			return err
 		}
 		if rel == "." {
+			return nil
+		}
+		if !d.IsDir() && d.Name() == ".gitkeep" {
 			return nil
 		}
 		destPath := filepath.Join(dest, rel)

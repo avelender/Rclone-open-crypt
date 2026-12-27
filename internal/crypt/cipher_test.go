@@ -75,6 +75,9 @@ func walkTree(root string) (files map[string]string, dirs map[string]bool, err e
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
+		if !d.IsDir() && d.Name() == ".gitkeep" {
+			return nil
+		}
 		if d.IsDir() {
 			dirs[rel] = true
 		} else {
@@ -101,6 +104,9 @@ func decryptTree(t *testing.T, c *Cipher, root string) (files map[string]string,
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
+		if !d.IsDir() && d.Name() == ".gitkeep" {
+			return nil
+		}
 		if d.IsDir() {
 			dec, err := c.DecryptDirName(rel)
 			if err != nil {
