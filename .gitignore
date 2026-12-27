@@ -9,6 +9,9 @@
 # Local settings (may contain local paths)
 settings.json
 
+# Local planning notes
+/PLAN.md
+
 # Test extraction output
 /testdata/ui_extract_out/
 
