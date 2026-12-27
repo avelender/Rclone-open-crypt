@@ -1,0 +1,32 @@
+# Local toolchains and test helpers (not part of the source repo)
+/.tools/
+
+# Build output and release archives
+/dist/
+*.exe
+*.zip
+
+# Local settings (may contain local paths)
+settings.json
+
+# Test extraction output
+/testdata/ui_extract_out/
+
+# Never commit real keys or rclone configs
+rclone.conf
+*.key
+*.pem
+
+# Go build/test artifacts
+*.test
+*.out
+*.log
+*.tmp
+*.part
+*.bak
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
