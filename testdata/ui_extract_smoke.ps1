@@ -127,7 +127,7 @@ try {
     [Win32]::PostMessage($main, 0x0111, [IntPtr](($openId -band 0xFFFF)), $openBtn) | Out-Null
     Start-Sleep -Seconds 2
     $count = [Win32]::SendMessage($listView, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero).ToInt64()
-    if ($count -ne 10) { throw "Expected 10 list items, got $count" }
+    if ($count -ne 9) { throw "Expected 9 list items, got $count" }
 
     $extractId = [Win32]::GetDlgCtrlID($extractBtn)
     [Win32]::PostMessage($main, 0x0111, [IntPtr](($extractId -band 0xFFFF)), $extractBtn) | Out-Null
@@ -177,10 +177,10 @@ try {
 
     $small = Join-Path $dest "small.txt"
     $unicodeDir = Join-Path $dest "unicode"
-    $emptyDir = Join-Path $dest "empty_dir"
+    $nestedDir = Join-Path $dest "nested"
     if (-not (Test-Path $small)) { throw "small.txt was not extracted" }
     if (-not (Test-Path $unicodeDir)) { throw "unicode dir was not extracted" }
-    if (-not (Test-Path $emptyDir)) { throw "empty_dir was not extracted" }
+    if (-not (Test-Path $nestedDir)) { throw "nested dir was not extracted" }
     $text = [System.IO.File]::ReadAllText($small)
     if ($text -ne "Hello, rclone crypt!`n") { throw "small.txt content mismatch: $text" }
     $unicodeFiles = Get-ChildItem -File $unicodeDir

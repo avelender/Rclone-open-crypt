@@ -9,7 +9,6 @@ rclone. The rclone binary is expected under .tools/rclone (not shipped).
 from __future__ import annotations
 
 import glob
-import os
 import shutil
 import subprocess
 import sys

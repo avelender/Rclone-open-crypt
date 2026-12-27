@@ -204,8 +204,10 @@ func (r *Root) validateFolder() error {
 
 	emptySize := r.Cipher.EncryptedSize(0)
 	attempts := 0
+	checked := 0
 	badBlocks := 0
 	var firstErr error
+	var openErr error
 	valid := false
 
 	err := filepath.WalkDir(longPath(r.Path), func(p string, d fs.DirEntry, walkErr error) error {
@@ -225,8 +227,12 @@ func (r *Root) validateFolder() error {
 		attempts++
 		f, err := os.Open(p)
 		if err != nil {
+			if openErr == nil {
+				openErr = err
+			}
 			return nil
 		}
+		checked++
 		rc, derr := r.Cipher.DecryptData(f)
 		if derr != nil {
 			_ = f.Close()
@@ -261,7 +267,16 @@ func (r *Root) validateFolder() error {
 	if attempts == 0 {
 		return r.validateNames()
 	}
-	if badBlocks > 0 && badBlocks == attempts {
+	if checked == 0 {
+		if err := r.validateNames(); err != nil {
+			return err
+		}
+		if openErr != nil {
+			return openErr
+		}
+		return nil
+	}
+	if badBlocks > 0 && badBlocks == checked {
 		return ErrWrongPassword
 	}
 	if firstErr != nil {

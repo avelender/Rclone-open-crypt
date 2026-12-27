@@ -578,23 +578,23 @@ func TestExtractUndecryptableName(t *testing.T) {
 
 func TestSanitize(t *testing.T) {
 	cases := map[string]string{
-		"normal.txt":      "normal.txt",
-		"a:b*c?.txt":      "a_b_c_.txt",
-		"trailing. ":      "trailing",
-		"..":              "_",
-		".":               "_",
-		"":                "_",
-		"CON":             "_CON",
-		"con.txt":         "_con.txt",
-		"COM1":            "_COM1",
-		"LPT9.log":        "_LPT9.log",
-		"COM0":            "COM0",
-		"bad\x00name":     "bad_name",
-		"  spaces  ":      "  spaces",
-		"a/b":             "a_b",
-		"a\\b":            "a_b",
-		"Привет мир.txt":  "Привет мир.txt",
-		"日本語.txt":      "日本語.txt",
+		"normal.txt":     "normal.txt",
+		"a:b*c?.txt":     "a_b_c_.txt",
+		"trailing. ":     "trailing",
+		"..":             "_",
+		".":              "_",
+		"":               "_",
+		"CON":            "_CON",
+		"con.txt":        "_con.txt",
+		"COM1":           "_COM1",
+		"LPT9.log":       "_LPT9.log",
+		"COM0":           "COM0",
+		"bad\x00name":    "bad_name",
+		"  spaces  ":     "  spaces",
+		"a/b":            "a_b",
+		"a\\b":           "a_b",
+		"Привет мир.txt": "Привет мир.txt",
+		"日本語.txt":        "日本語.txt",
 	}
 	for in, want := range cases {
 		if got := sanitizeSegment(in); got != want {
@@ -631,13 +631,73 @@ func TestAddSuffix(t *testing.T) {
 func TestReserveRel(t *testing.T) {
 	dest := t.TempDir()
 	used := map[string]bool{}
-	if got := reserveRel("a.txt", false, used, dest); got != "a.txt" {
+	if got := reserveRel("a.txt", false, used, dest, ""); got != "a.txt" {
 		t.Fatalf("first = %q", got)
 	}
-	if got := reserveRel("a.txt", false, used, dest); got != "a (2).txt" {
+	if got := reserveRel("a.txt", false, used, dest, ""); got != "a (2).txt" {
 		t.Fatalf("second = %q", got)
 	}
-	if got := reserveRel("A.TXT", false, used, dest); got != "A (3).TXT" {
+	if got := reserveRel("A.TXT", false, used, dest, ""); got != "A (3).TXT" {
 		t.Fatalf("case-insensitive third = %q", got)
+	}
+}
+
+func TestReserveRelAvoidsForbidden(t *testing.T) {
+	dest := t.TempDir()
+	forbidden := filepath.Join(dest, "sub")
+	used := map[string]bool{}
+	if got := reserveRel("sub", true, used, dest, forbidden); got != "sub (2)" {
+		t.Fatalf("got %q, want sub (2)", got)
+	}
+}
+
+func TestExtractSingleFileDoesNotOverwriteSource(t *testing.T) {
+	conf := filepath.Join(testdataDir(t), "configs", "off.conf")
+	remotes, err := crypt.LoadRcloneConf(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := remotes[0].Options
+	opts.Suffix = "none"
+	c, err := crypt.NewCipher(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcDir := t.TempDir()
+	srcPath := filepath.Join(srcDir, "small.txt.bin")
+	data, err := os.ReadFile(filepath.Join(fixtureRoot(t, "off"), "small.txt.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(srcPath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := OpenRoot(srcPath, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root.Single.Name != "small.txt.bin" {
+		t.Fatalf("single name = %q, want small.txt.bin", root.Single.Name)
+	}
+	result, err := Extract(context.Background(), root, []ExtractItem{{RelPath: root.Single.RelPath}}, srcDir, ExtractOptions{})
+	if err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+	if len(result.Errors) != 0 {
+		t.Fatalf("extract errors: %v", result.Errors)
+	}
+	after, err := os.ReadFile(srcPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(after, data) {
+		t.Fatalf("encrypted source file was modified")
+	}
+	extracted, err := os.ReadFile(filepath.Join(srcDir, "small.txt (2).bin"))
+	if err != nil {
+		t.Fatalf("expected renamed extracted file: %v", err)
+	}
+	if string(extracted) != "Hello, rclone crypt!\n" {
+		t.Fatalf("extracted content = %q", extracted)
 	}
 }

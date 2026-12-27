@@ -112,7 +112,7 @@ try {
     }
     $count = [Win32]::SendMessage($listView, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero).ToInt64()
     Write-Output ("List items: " + $count)
-    if ($count -ne 10) { throw "Expected 10 list items, got $count" }
+    if ($count -ne 9) { throw "Expected 9 list items, got $count" }
 
     $extractId = [Win32]::GetDlgCtrlID($extractBtn)
     $extractWParam = [IntPtr](($extractId -band 0xFFFF))

@@ -277,9 +277,9 @@
   (все режимы, пустые файлы, границы 64 КиБ, Unicode, неверный пароль,
   повреждённые/обрезанные файлы, перезапись, отмена, санитизация).
 - `testdata/ui_smoke.ps1` — запуск exe, ввод пароля/соли, открытие
-  `standard_base32`, 10 элементов в списке, открытие диалога Extract.
+  `standard_base32`, 9 элементов в списке, открытие диалога Extract.
 - `testdata/ui_extract_smoke.ps1` — полное извлечение через GUI в
-  `testdata/ui_extract_out`, проверка `small.txt`, `unicode`, `empty_dir`,
+  `testdata/ui_extract_out`, проверка `small.txt`, `unicode`, `nested`,
   отсутствие `.part`; повторное извлечение с диалогом перезаписи
   (`Replace` + «применить ко всем»).
 

@@ -51,16 +51,17 @@ type App struct {
 	btnExtract    *ui.Button
 	sb            *ui.StatusBar
 
-	settings       Settings
-	initialPath    string
-	rootPath       string
-	root           *vfs.Root
-	currentRel     string
-	entries        []vfs.Entry
-	sortCol        int
-	sortAsc        bool
-	lastOpenDir    string
-	lastExtractDir string
+	settings         Settings
+	settingsFromConf bool
+	initialPath      string
+	rootPath         string
+	root             *vfs.Root
+	currentRel       string
+	entries          []vfs.Entry
+	sortCol          int
+	sortAsc          bool
+	lastOpenDir      string
+	lastExtractDir   string
 
 	overwriteAllSet bool
 	overwriteAll    vfs.OverwriteAction
@@ -83,12 +84,12 @@ func Run(initialPath string) int {
 }
 
 func (a *App) buildWindow() {
-	hMenu, hSub, err := createContextMenu()
+	hMenu, err := createContextMenu()
 	if err != nil {
 		panic(err)
 	}
-	appendMenuItem(hSub, cmdExtract, "Extract...")
-	appendMenuItem(hSub, cmdProperties, "Properties")
+	appendMenuItem(hMenu, cmdExtract, "Extract...")
+	appendMenuItem(hMenu, cmdProperties, "Properties")
 
 	a.wnd = ui.NewMain(ui.OptsMain().
 		Title(appTitle).
@@ -345,26 +346,12 @@ func (a *App) bindEvents() {
 	})
 }
 
-func createContextMenu() (win.HMENU, win.HMENU, error) {
-	hMenu, err := win.CreateMenu()
+func createContextMenu() (win.HMENU, error) {
+	hMenu, err := win.CreatePopupMenu()
 	if err != nil {
-		return 0, 0, err
+		return 0, err
 	}
-	hSub, err := win.CreatePopupMenu()
-	if err != nil {
-		_ = hMenu.DestroyMenu()
-		return 0, 0, err
-	}
-	var mii win.MENUITEMINFO
-	mii.SetCbSize()
-	mii.FMask = co.MIIM_SUBMENU
-	mii.HSubMenu = hSub
-	if err := hMenu.InsertMenuItemByPos(0, &mii); err != nil {
-		_ = hSub.DestroyMenu()
-		_ = hMenu.DestroyMenu()
-		return 0, 0, err
-	}
-	return hMenu, hSub, nil
+	return hMenu, nil
 }
 
 func appendMenuItem(hMenu win.HMENU, cmdID uint16, text string) {
@@ -422,8 +409,10 @@ func (a *App) setRootPath(p string) {
 		}
 	}
 
-	detected := vfs.DetectNameSettings(p)
-	a.setControlsFromOptions(detected)
+	if !a.settingsFromConf && a.controlsAtDefaults() {
+		detected := vfs.DetectNameSettings(p)
+		a.setControlsFromOptions(detected)
+	}
 
 	if strings.TrimSpace(a.editPassword.Text()) != "" {
 		a.openRoot()
@@ -919,6 +908,7 @@ func (a *App) loadRcloneConf() {
 	a.editPassword.SetText(r.Options.Password)
 	a.editSalt.SetText(r.Options.Salt)
 	a.setControlsFromOptions(r.Options)
+	a.settingsFromConf = true
 	a.setStatus("Loaded crypt remote: " + r.Name)
 	if a.rootPath != "" {
 		a.openRoot()
@@ -935,6 +925,15 @@ func (a *App) optionsFromControls() crypt.Options {
 	opts.Suffix = a.editSuffix.Text()
 	opts.NoDataEncryption = a.chkNoData.IsChecked()
 	return opts
+}
+
+func (a *App) controlsAtDefaults() bool {
+	d := crypt.DefaultOptions()
+	return strings.EqualFold(a.cmbNameEnc.CurrentText(), d.FilenameEncryption) &&
+		a.chkDirNames.IsChecked() == d.DirectoryNameEncryption &&
+		strings.EqualFold(a.cmbEncoding.CurrentText(), d.FilenameEncoding) &&
+		strings.EqualFold(a.editSuffix.Text(), d.Suffix) &&
+		a.chkNoData.IsChecked() == d.NoDataEncryption
 }
 
 func (a *App) setControlsFromOptions(opts crypt.Options) {

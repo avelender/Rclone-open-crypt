@@ -83,6 +83,9 @@ func Extract(ctx context.Context, root *Root, items []ExtractItem, destDir strin
 		return result, err
 	}
 	absDest = filepath.Clean(absDest)
+	if !root.IsSingleFile && isPathInsideOrEqual(root.Path, absDest) {
+		return result, fmt.Errorf("destination folder is inside the encrypted source folder")
+	}
 	if err := os.MkdirAll(longPath(absDest), 0o755); err != nil {
 		return result, err
 	}
@@ -93,7 +96,7 @@ func Extract(ctx context.Context, root *Root, items []ExtractItem, destDir strin
 	used := map[string]bool{}
 
 	if root.IsSingleFile {
-		destRel := reserveRel(sanitizeSegment(root.Single.Name), false, used, absDest)
+		destRel := reserveRel(sanitizeSegment(root.Single.Name), false, used, absDest, root.Path)
 		task := fileTask{
 			RelPath:       root.Single.Name,
 			DestRel:       destRel,
@@ -135,13 +138,13 @@ func Extract(ctx context.Context, root *Root, items []ExtractItem, destDir strin
 			destName := sanitizeSegment(entry.Name)
 			destRel := path.Join(destParent, destName)
 			if entry.IsDir {
-				destRel = reserveRel(destRel, true, used, absDest)
+				destRel = reserveRel(destRel, true, used, absDest, root.Path)
 				dirs = append(dirs, dirTask{DestRel: destRel})
 				collectDir(entry.RelPath, destRel)
 				continue
 			}
 
-			destRel = reserveRel(destRel, false, used, absDest)
+			destRel = reserveRel(destRel, false, used, absDest, root.Path)
 			encPath, err := FindEncryptedPath(root.Cipher, root.Path, entry.RelPath, false)
 			if err != nil {
 				addError(entry.RelPath, err)
@@ -180,13 +183,13 @@ func Extract(ctx context.Context, root *Root, items []ExtractItem, destDir strin
 		name := path.Base(item.RelPath)
 		destName := sanitizeSegment(name)
 		if item.IsDir {
-			destRel := reserveRel(destName, true, used, absDest)
+			destRel := reserveRel(destName, true, used, absDest, root.Path)
 			dirs = append(dirs, dirTask{DestRel: destRel})
 			collectDir(item.RelPath, destRel)
 			continue
 		}
 
-		destRel := reserveRel(destName, false, used, absDest)
+		destRel := reserveRel(destName, false, used, absDest, root.Path)
 		encPath, err := FindEncryptedPath(root.Cipher, root.Path, item.RelPath, false)
 		if err != nil {
 			addError(item.RelPath, err)
@@ -213,6 +216,10 @@ func Extract(ctx context.Context, root *Root, items []ExtractItem, destDir strin
 
 	for _, d := range dirs {
 		destPath := filepath.Join(absDest, filepath.FromSlash(d.DestRel))
+		if isPathInsideOrEqual(root.Path, destPath) {
+			addError(d.DestRel, fmt.Errorf("refusing to create a directory inside the encrypted source"))
+			continue
+		}
 		if err := os.MkdirAll(longPath(destPath), 0o755); err != nil {
 			addError(d.DestRel, err)
 			continue
@@ -276,7 +283,7 @@ func extractFiles(ctx context.Context, root *Root, files []fileTask, absDest str
 				continue
 			}
 			if action == OverwriteRename {
-				destPath = uniqueExistingFile(destPath, absDest, used)
+				destPath = uniqueExistingFile(destPath, absDest, used, root.Path)
 			}
 		}
 
@@ -301,6 +308,9 @@ func extractFiles(ctx context.Context, root *Root, files []fileTask, absDest str
 }
 
 func extractFile(ctx context.Context, root *Root, task fileTask, destPath string, action OverwriteAction, onBytes func(int64)) (int64, error) {
+	if isPathInsideOrEqual(root.Path, destPath) {
+		return 0, fmt.Errorf("refusing to write inside the encrypted source")
+	}
 	partPath := destPath + ".part"
 	part, err := os.OpenFile(longPath(partPath), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
@@ -377,18 +387,21 @@ func extractFile(ctx context.Context, root *Root, task fileTask, destPath string
 	return written, nil
 }
 
-func reserveRel(destRel string, isDir bool, used map[string]bool, destRoot string) string {
+func reserveRel(destRel string, isDir bool, used map[string]bool, destRoot, forbidden string) string {
 	for n := 1; ; n++ {
 		candidate := destRel
 		if n > 1 {
 			candidate = addSuffix(destRel, isDir, n)
+		}
+		full := filepath.Join(destRoot, filepath.FromSlash(candidate))
+		if forbidden != "" && isPathInsideOrEqual(forbidden, full) {
+			continue
 		}
 		key := strings.ToLower(candidate)
 		if used[key] {
 			continue
 		}
 		if isDir {
-			full := filepath.Join(destRoot, filepath.FromSlash(candidate))
 			if info, err := os.Stat(longPath(full)); err == nil && !info.IsDir() {
 				continue
 			}
@@ -398,7 +411,7 @@ func reserveRel(destRel string, isDir bool, used map[string]bool, destRoot strin
 	}
 }
 
-func uniqueExistingFile(destPath, destRoot string, used map[string]bool) string {
+func uniqueExistingFile(destPath, destRoot string, used map[string]bool, forbidden string) string {
 	rel, err := filepath.Rel(destRoot, destPath)
 	if err != nil {
 		rel = filepath.Base(destPath)
@@ -411,6 +424,9 @@ func uniqueExistingFile(destPath, destRoot string, used map[string]bool) string 
 			continue
 		}
 		full := filepath.Join(destRoot, filepath.FromSlash(candidateRel))
+		if forbidden != "" && isPathInsideOrEqual(forbidden, full) {
+			continue
+		}
 		if _, err := os.Stat(longPath(full)); err != nil {
 			used[key] = true
 			return full
@@ -494,4 +510,23 @@ func isReservedName(seg string) bool {
 		return c >= '1' && c <= '9'
 	}
 	return false
+}
+
+func isPathInsideOrEqual(parent, child string) bool {
+	p, err := filepath.Abs(parent)
+	if err != nil {
+		return false
+	}
+	c, err := filepath.Abs(child)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(p, c)
+	if err != nil {
+		return false
+	}
+	if rel == "." {
+		return true
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
