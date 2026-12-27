@@ -4,6 +4,8 @@ A portable Windows 10 x64 utility that opens local folders and files encrypted
 with **rclone crypt**, shows the decrypted tree, and lets you extract selected
 files and folders into a normal folder.
 
+<img src="https://github.com/avelender/Rclone-open-crypt/blob/main/ss.png">
+
 One `.exe`, no installation, no .NET/Java/Python runtime.
 
 The prebuilt `dist\RcloneOpenCrypt.exe` is not stored in the repository; build
