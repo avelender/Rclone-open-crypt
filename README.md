@@ -15,7 +15,7 @@ Russian version: [`README(ru).md`](README%28ru%29.md)
 
 ## Quick start
 
-1. Run `dist\RcloneOpenCrypt.exe`.
+1. Run `RcloneOpenCrypt.exe`.
 2. Drag an encrypted folder or file into the window, or click
    `Open folder...` / `Open file...`.
 3. Enter the password and salt (`password2`). If you have an `rclone.conf`,
@@ -83,15 +83,6 @@ Russian version: [`README(ru).md`](README%28ru%29.md)
 - If `rclone.conf` is protected by an rclone configuration password, version 1
   does not support it — a clear message will be shown.
 
-## Version 1 limitations
-
-- Read-only extraction; encryption and modification of data are not supported.
-- Local folders/files only; cloud remotes are not supported directly.
-- No "crypt over crypt" (double encryption).
-- No recovery of corrupted blocks (`pass_bad_blocks`).
-- No file preview/opening.
-- No code signing: Windows SmartScreen may warn on first launch.
-
 ## Building
 
 The project can use a portable Go toolchain in `.tools/go` (not included in
@@ -143,7 +134,6 @@ The test fixtures use the public test password `test-password-123` and salt
 - `internal/app/` — window, dialogs, settings, formatting.
 - `testdata/` — test fixtures and scripts.
 - `tools/` — icon generator.
-- `PLAN.md` — plan and decision log.
 
 ## Licenses and acknowledgements
 
