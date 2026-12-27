@@ -4,6 +4,8 @@
 файлы, зашифрованные **rclone crypt**, показывает расшифрованное дерево и
 позволяет извлечь выбранные файлы и папки в обычную папку.
 
+<img src="https://github.com/avelender/Rclone-open-crypt/blob/main/ss.png">
+
 Один `.exe`, без установки, без .NET/Java/Python runtime.
 
 Готовый `dist\RcloneOpenCrypt.exe` в репозиторий не входит; соберите его через
